@@ -1,6 +1,6 @@
 # Arquitetura, Design e Fluxogramas Completos (VFDT, HAT, VFDT-R e HAT-R)
 
-Este documento consolida a fundamentação arquitetural, as decisões de engenharia em **C11 puro** e todos os fluxogramas visuais da biblioteca **Minimal Decision Tree** ([`code/include/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include) e [`code/src/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src). Todos os fluxos operam com **zero alocação dinâmica (`malloc`/`free`) em runtime**, utilizando exclusivamente *Slab/Pool Allocators* estáticos indexados por `uint16_t` dentro de um orçamento estrito de **$\le 1\text{ MB}$ de RAM**.
+Este documento consolida a fundamentação arquitetural, as decisões de engenharia em **C11 puro** e todos os fluxogramas visuais da biblioteca **Minimal Decision Tree** ([`code/include/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include) e [`code/src/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src)). Todos os fluxos operam com **zero alocação dinâmica (`malloc`/`free`) em runtime**, utilizando exclusivamente *Slab/Pool Allocators* estáticos indexados por `uint16_t` dentro de um orçamento estrito de **$\le 1\text{ MB}$ de RAM**.
 
 ---
 
@@ -392,7 +392,7 @@ flowchart TD
     GEN_CAND_CLS --> SORT_CAND["Ordena candidatos de forma estavel (paridade Timsort do River)\ne seleciona os 2 melhores: best (X_a) e second_best (X_b)"]
     GEN_CAND_REG --> SORT_CAND
 
-    SORT_CAND --> CALC_BOUND["Calcula o Limite de Hoeffding:\nepsilon = sqrt( (R^2 * ln(1 / delta) / (2 * W) )\n- Info Gain: R = log2(max(C_obs, 2)\n- Gini e Regressao: R = 1.0"]
+    SORT_CAND --> CALC_BOUND["Calcula o Limite de Hoeffding:\nepsilon = sqrt( (R^2 * ln(1 / delta)) / (2 * W) )\n- Info Gain: R = log2(max(C_obs, 2))\n- Gini e Regressao: R = 1.0"]
 
     CALC_BOUND --> TEST_BOUND{"Regra de Decisao de Split:\n- Classif: (best.merit - second_best.merit > epsilon) OU (epsilon < tau)\n- Regressao: (second_best.merit / best.merit < 1 - epsilon) OU (epsilon < tau)"}
 
@@ -422,7 +422,7 @@ flowchart TD
 
 ## 8. Fluxograma de Detecção de Concept Drift (ADWIN2) e Adaptação (HAT / HAT-R)
 
-Quando `enable_hat = true`, cada nó interno e folha mantém um detector **ADWIN2** baseado em histograma exponencial estático ([`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_drift.h) e pode cultivar uma **subárvore alternativa** (`alt_tree_idx`) em background até que ela prove ser estatisticamente superior ao ramo principal.
+Quando `enable_hat = true`, cada nó interno e folha mantém um detector **ADWIN2** baseado em histograma exponencial estático ([`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_drift.h)) e pode cultivar uma **subárvore alternativa** (`alt_tree_idx`) em background até que ela prove ser estatisticamente superior ao ramo principal.
 
 ```mermaid
 flowchart TD
@@ -449,7 +449,7 @@ flowchart TD
     CHECK_HAS_ALT -- "Sim" --> MIN_OBS{"n_old >= drift_window_threshold (300)\nE n_alt >= drift_window_threshold (300)?"}
     MIN_OBS -- "Nao (Aguardando maturidade)" --> TRAIN_ALT
 
-    MIN_OBS -- "Sim" --> STAT_TEST{"Teste Estatistico de Substituicao (alpha = 0.05):\n- Classificacao (HAT): Limite de Bernstein/Hoeffding\n  bound = sqrt(2 * e_old * (1 - e_old) * ln(2/alpha) * (1/n_alt + 1/n_old)\n- Regressao (HAT-R): Teste Z Bilateral de Welch\n  z = (e_alt - e_old) / sqrt(s^2_alt/n_alt + s^2_old/n_old), p = erfc(|z|/sqrt(2)"}
+    MIN_OBS -- "Sim" --> STAT_TEST{"Teste Estatistico de Substituicao (alpha = 0.05):\n- Classificacao (HAT): Limite de Bernstein/Hoeffding\n  bound = sqrt(2 * e_old * (1 - e_old) * ln(2/alpha) * (1/n_alt + 1/n_old))\n- Regressao (HAT-R): Teste Z Bilateral de Welch\n  z = (e_alt - e_old) / sqrt(s^2_alt/n_alt + s^2_old/n_old), p = erfc(|z|/sqrt(2))"}
 
     STAT_TEST -- "Acao: HT_HAT_ACTION_SWITCH\n(Alternativa significativamente melhor)" --> DO_SWITCH["SUBSTITUICAO DE RAMO (SWITCH):\n1. Ponteiro do pai ( ou root_idx ) passa a apontar para alt_tree_idx\n2. Desmonta subarvore antiga inteira (ht_tree_free_subtree),\n   reciclando todos os nos, stats e ADWINs em O(N) iterativo\n3. Incrementa n_switch_alternate_trees"]
 

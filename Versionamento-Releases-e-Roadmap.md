@@ -25,8 +25,8 @@ Em **C11 e bibliotecas de baixo nível / embarcadas** (padrão adotado por SQLit
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **Arquivo de Metadados ([`VERSION`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/VERSION):** Localizado na raiz do repositório, armazena a versão canônica (ex: `0.1.0`). É a referência única para automações, empacotadores e regras de build.
-2. **Macros e Símbolos em C ([`ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_config.h) e [`ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h):** Fornece constantes numéricas para o pré-processador e uma função estática de runtime (`ht_version()`).
+1. **Arquivo de Metadados ([`VERSION`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/VERSION)):** Localizado na raiz do repositório, armazena a versão canônica (ex: `0.1.0`). É a referência única para automações, empacotadores e regras de build.
+2. **Macros e Símbolos em C ([`ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_config.h) e [`ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h)):** Fornece constantes numéricas para o pré-processador e uma função estática de runtime (`ht_version()`).
 3. **Tags do Git (`vX.Y.Z`):** Conectam o histórico de commits do repositório com as versões públicas disponibilizadas no GitHub.
 
 ---
@@ -50,8 +50,8 @@ A biblioteca permite verificar a versão tanto durante a compilação do firmwar
 #include "ht_tree.h"
 
 void print_system_info(void) {
-    /* Retorna ponteiro para string literal em Flash (zero malloc, O(1) */
-    printf("Minimal Decision Tree versao: %s\n", ht_version();
+    /* Retorna ponteiro para string literal em Flash (zero malloc, O(1)) */
+    printf("Minimal Decision Tree versao: %s\n", ht_version());
 }
 ```
 

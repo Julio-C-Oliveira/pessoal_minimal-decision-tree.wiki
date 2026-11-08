@@ -1,6 +1,6 @@
 # Exemplos e Receitas da API (C11)
 
-Esta página reúne exemplos práticos e completos de uso da API pública ([`code/include/ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h) cobrindo todas as 4 variantes de modelo (`VFDT`, `HAT`, `VFDT-R`, `HAT-R`), atributos mistos com valores ausentes (`NaN`) e serialização binária para Flash/EEPROM.
+Esta página reúne exemplos práticos e completos de uso da API pública ([`code/include/ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h)) cobrindo todas as 4 variantes de modelo (`VFDT`, `HAT`, `VFDT-R`, `HAT-R`), atributos mistos com valores ausentes (`NaN`) e serialização binária para Flash/EEPROM.
 
 ---
 
@@ -66,7 +66,7 @@ int main(void) {
     ht_tree_predict_proba(&tree, x, proba);
     uint8_t y_pred = ht_tree_predict(&tree, x);
 
-    printf("Predicao: classe %u (P = %.2f%%)\n", y_pred, (double)(proba[y_pred] * 100.0f);
+    printf("Predicao: classe %u (P = %.2f%%)\n", y_pred, (double)(proba[y_pred] * 100.0f));
 
     /* Treinamento incremental com peso = 1.0 */
     ht_tree_learn_one(&tree, x, y_true, 1.0f);
@@ -200,7 +200,7 @@ void save_and_restore_model(const ht_tree_t *trained_tree, ht_tree_t *loaded_tre
     ht_tree_save(trained_tree, NULL, 0, &bytes_needed, /*include_training_stats=*/false);
 
     /* 2. Serializa para o buffer se couber */
-    if (bytes_needed <= sizeof(flash_buffer) {
+    if (bytes_needed <= sizeof(flash_buffer)) {
         size_t bytes_written = 0;
         ht_tree_save(trained_tree, flash_buffer, sizeof(flash_buffer), &bytes_written, false);
 
