@@ -1,6 +1,6 @@
 # Exemplos e Receitas da API (C11)
 
-Esta página reúne exemplos práticos e completos de uso da API pública ([`code/include/ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h)) cobrindo todas as 4 variantes de modelo (`VFDT`, `HAT`, `VFDT-R`, `HAT-R`), atributos mistos com valores ausentes (`NaN`) e serialização binária para Flash/EEPROM.
+Esta página reúne exemplos práticos e completos de uso da API pública ([`code/include/ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_tree.h)) cobrindo todas as 4 variantes de modelo (`VFDT`, `HAT`, `VFDT-R`, `HAT-R`), atributos mistos com valores ausentes (`NaN`) e serialização binária para Flash/EEPROM.
 
 ---
 

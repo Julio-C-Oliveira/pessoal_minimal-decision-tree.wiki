@@ -6,7 +6,7 @@ Esta página documenta todos os hiperparâmetros configuráveis em tempo de exec
 
 ## 1. Parâmetros de Configuração em Runtime (`ht_config_params_t`)
 
-Todos os campos abaixo pertencem à struct [`ht_config_params_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h) e são inicializados automaticamente pelas funções `ht_default_params()`, `ht_default_hat_params()`, `ht_default_reg_params()` ou `ht_default_hat_reg_params()`:
+Todos os campos abaixo pertencem à struct [`ht_config_params_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_tree.h) e são inicializados automaticamente pelas funções `ht_default_params()`, `ht_default_hat_params()`, `ht_default_reg_params()` ou `ht_default_hat_reg_params()`:
 
 | Parâmetro (`ht_config_params_t`) | Tipo | Padrão (VFDT / HAT) | Padrão (VFDT-R / HAT-R) | Descrição e Efeito no Modelo |
 | :--- | :--- | :---: | :---: | :--- |
@@ -38,7 +38,7 @@ Todos os campos abaixo pertencem à struct [`ht_config_params_t`](https://github
 
 ## 2. Parâmetros do Detector ADWIN (`ht_adwin_config_t`)
 
-O detector [`ht_adwin_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_drift.h) também pode ser usado de forma independente (*standalone*) para monitorar qualquer fluxo de dados numéricos ou taxas de erro:
+O detector [`ht_adwin_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_drift.h) também pode ser usado de forma independente (*standalone*) para monitorar qualquer fluxo de dados numéricos ou taxas de erro:
 
 | Parâmetro (`ht_adwin_config_t`) | Tipo | Valor Padrão | Significado |
 | :--- | :--- | :---: | :--- |
@@ -52,7 +52,7 @@ O detector [`ht_adwin_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-de
 
 ## 3. Macros de Compilação para Dimensionamento de RAM (`ht_config.h`)
 
-Como a biblioteca **não utiliza alocação dinâmica (`malloc`/`free`)**, todo o espaço de memória da árvore (`ht_tree_t`) é definido estaticamente em tempo de compilação através das macros em [`code/include/ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_config.h).
+Como a biblioteca **não utiliza alocação dinâmica (`malloc`/`free`)**, todo o espaço de memória da árvore (`ht_tree_t`) é definido estaticamente em tempo de compilação através das macros em [`code/include/ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_config.h).
 
 Você pode sobrescrever qualquer uma dessas macros diretamente no comando do compilador usando a flag `-D<MACRO>=<VALOR>` (ou via `make CFLAGS_EXTRA="-D..."`) sem precisar editar os arquivos `.h` do código-fonte.
 

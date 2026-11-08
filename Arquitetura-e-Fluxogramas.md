@@ -109,7 +109,7 @@ stateDiagram-v2
 
 ## 4. Como Funcionam os Nós de Split e os Nós Folha
 
-Na arquitetura C11 da biblioteca, tanto os **Nós de Split** (nós de decisão internos) quanto os **Nós Folha** (nós terminais) utilizam exatamente a mesma estrutura base leve [`ht_node_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_memory.h) ($28\text{ B}$ em `float32`) armazenada no `node_pool`. O que diferencia o papel do nó na árvore são seus bits de `flags` e a presença (ou ausência) do bloco pesado de aprendizado [`ht_leaf_stats_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_memory.h) ($1.360\text{ B}$ em `float32`) apontado por `stats_idx`.
+Na arquitetura C11 da biblioteca, tanto os **Nós de Split** (nós de decisão internos) quanto os **Nós Folha** (nós terminais) utilizam exatamente a mesma estrutura base leve [`ht_node_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) ($28\text{ B}$ em `float32`) armazenada no `node_pool`. O que diferencia o papel do nó na árvore são seus bits de `flags` e a presença (ou ausência) do bloco pesado de aprendizado [`ht_leaf_stats_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) ($1.360\text{ B}$ em `float32`) apontado por `stats_idx`.
 
 ```mermaid
 flowchart LR
@@ -162,7 +162,7 @@ Um **Nó de Split** é um nó que já acumulou amostras suficientes no passado, 
 #### B) Tratamento de Valores Ausentes (`NaN` ou Categoria `< 0`) no Nó de Split
 Mesmo depois de se tornar um nó interno, ele continua atualizando `class_counts[y]` (na classificação) ou `reg_stats.count` (na regressão) toda vez que uma amostra passa por ele durante o treinamento.
 - Quando uma amostra chega com `x[f]` ausente (`HT_ISNAN(x[f].num)` ou `x[f].cat < 0`), o nó de split não pode avaliar a desigualdade do `split_val`.
-- Em vez de abortar, ele chama `ht_most_common_child(tree, node)` em [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_tree.c), que consulta a soma de pesos de `left_child` e `right_child` em $O(1)$ e roteia a amostra pelo **filho mais populoso** (*most common path*).
+- Em vez de abortar, ele chama `ht_most_common_child(tree, node)` em [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_tree.c), que consulta a soma de pesos de `left_child` e `right_child` em $O(1)$ e roteia a amostra pelo **filho mais populoso** (*most common path*).
 
 #### C) Papel do Nó de Split na Adaptação a *Concept Drift* (HAT / HAT-R)
 Quando `enable_hat = true`, cada nó de split atua como uma sentinela da subárvore abaixo dele através de `tree->node_drift[node_idx]`:
@@ -235,7 +235,7 @@ Quando uma folha ativa completa um ciclo de `grace_period` amostras e o melhor c
 
 ## 5. Fluxograma Completo de Inferência (`predict`, `predict_proba` e `predict_reg`)
 
-O caminho de inferência em [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_tree.c) é **100% iterativo** (zero recursão na stack) e trata valores ausentes (`NaN` ou categoria `< 0`) roteando para o filho mais populoso em tempo real.
+O caminho de inferência em [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_tree.c) é **100% iterativo** (zero recursão na stack) e trata valores ausentes (`NaN` ou categoria `< 0`) roteando para o filho mais populoso em tempo real.
 
 ```mermaid
 flowchart TD
@@ -422,7 +422,7 @@ flowchart TD
 
 ## 8. Fluxograma de Detecção de Concept Drift (ADWIN2) e Adaptação (HAT / HAT-R)
 
-Quando `enable_hat = true`, cada nó interno e folha mantém um detector **ADWIN2** baseado em histograma exponencial estático ([`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_drift.h)) e pode cultivar uma **subárvore alternativa** (`alt_tree_idx`) em background até que ela prove ser estatisticamente superior ao ramo principal.
+Quando `enable_hat = true`, cada nó interno e folha mantém um detector **ADWIN2** baseado em histograma exponencial estático ([`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_drift.h)) e pode cultivar uma **subárvore alternativa** (`alt_tree_idx`) em background até que ela prove ser estatisticamente superior ao ramo principal.
 
 ```mermaid
 flowchart TD
@@ -500,12 +500,12 @@ flowchart LR
 
 | Módulo | Header Público | Implementação | Responsabilidade Principal |
 | :--- | :--- | :--- | :--- |
-| **Configuração & Tipos** | [`ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_config.h) | — | Macros de precisão (`ht_float_t`), limites estáticos (`HT_MAX_*`), `ht_value_t` e códigos `ht_status_t`. |
-| **Gerenciador de Memória** | [`ht_memory.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_memory.h) | [`ht_memory.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_memory.c) | *Slab/Pool Allocator* $O(1)$ (`node_pool` e `stats_pool`), definições de `ht_node_t` e `ht_leaf_stats_t`. |
-| **Observadores de Atributos** | [`ht_observer.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_observer.h) | [`ht_observer.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_observer.c) | Welford Gaussiano (`ht_gaussian_*`), matriz nominal (`ht_categorical_*`), variância paralela de Chan (`ht_var_*`) e 5 slots de regressão (`ht_reg_*`). |
-| **Critérios de Split & Bound** | [`ht_criterion.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_criterion.h) | [`ht_criterion.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_criterion.c) | *Gini Impurity*, *Information Gain*, *Variance Reduction*, *Hoeffding Bound* e seleção estável dos 2 melhores candidatos (`ht_split_candidate_t`). |
-| **Concept Drift (ADWIN & HAT)** | [`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_drift.h) | [`ht_drift.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_drift.c) | Histograma exponencial ADWIN2 (`ht_adwin_t`), pool de detectores, filtro unilateral de erro e testes estatísticos de troca/poda (Hoeffding e Welch Z-test). |
-| **Árvore de Decisão (Core API)** | [`ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/include/ht_tree.h) | [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/tree/main/code/src/ht_tree.c) | Inicialização, roteamento iterativo, predição (MC/NB/NBA e Mean/Model SGD/Adaptive), ciclo `learn_one`, desativação por `Promise` e `save`/`load`. |
+| **Configuração & Tipos** | [`ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_config.h) | — | Macros de precisão (`ht_float_t`), limites estáticos (`HT_MAX_*`), `ht_value_t` e códigos `ht_status_t`. |
+| **Gerenciador de Memória** | [`ht_memory.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) | [`ht_memory.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_memory.c) | *Slab/Pool Allocator* $O(1)$ (`node_pool` e `stats_pool`), definições de `ht_node_t` e `ht_leaf_stats_t`. |
+| **Observadores de Atributos** | [`ht_observer.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_observer.h) | [`ht_observer.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_observer.c) | Welford Gaussiano (`ht_gaussian_*`), matriz nominal (`ht_categorical_*`), variância paralela de Chan (`ht_var_*`) e 5 slots de regressão (`ht_reg_*`). |
+| **Critérios de Split & Bound** | [`ht_criterion.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_criterion.h) | [`ht_criterion.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_criterion.c) | *Gini Impurity*, *Information Gain*, *Variance Reduction*, *Hoeffding Bound* e seleção estável dos 2 melhores candidatos (`ht_split_candidate_t`). |
+| **Concept Drift (ADWIN & HAT)** | [`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_drift.h) | [`ht_drift.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_drift.c) | Histograma exponencial ADWIN2 (`ht_adwin_t`), pool de detectores, filtro unilateral de erro e testes estatísticos de troca/poda (Hoeffding e Welch Z-test). |
+| **Árvore de Decisão (Core API)** | [`ht_tree.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_tree.h) | [`ht_tree.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_tree.c) | Inicialização, roteamento iterativo, predição (MC/NB/NBA e Mean/Model SGD/Adaptive), ciclo `learn_one`, desativação por `Promise` e `save`/`load`. |
 
 ### 10.2 Fontes e Referências no Repositório (`references/`)
 
