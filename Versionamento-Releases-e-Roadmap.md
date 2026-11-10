@@ -40,7 +40,7 @@ A biblioteca permite verificar a versão tanto durante a compilação do firmwar
 #include "ht_tree.h"
 
 #if !HT_VERSION_CHECK(0, 1, 0)
-#error "Este firmware requer Minimal Decision Tree >= 0.1.0!"
+#error "Este firmware requer kansho >= 0.1.0!"
 #endif
 ```
 
@@ -51,14 +51,14 @@ A biblioteca permite verificar a versão tanto durante a compilação do firmwar
 
 void print_system_info(void) {
     /* Retorna ponteiro para string literal em Flash (zero malloc, O(1)) */
-    printf("Minimal Decision Tree versao: %s\n", ht_version());
+    printf("kansho versao: %s\n", ht_version());
 }
 ```
 
 ### Via Linha de Comando / Build
 ```bash
 make version
-# Saida: Minimal Decision Tree (libht) version 0.1.0
+# Saida: kansho (libht) version 0.2.0
 ```
 
 ---
@@ -91,7 +91,29 @@ Para lançar uma nova versão oficial no GitHub:
    git push origin main
    git push origin v0.1.0
    ```
-5. No GitHub, acesse a aba **Releases** $\rightarrow$ **Draft a new release** e selecione a tag `v0.1.0` recém-enviada para gerar as notas de lançamento e os pacotes `.tar.gz` e `.zip` correspondentes.
+5. No GitHub, acesse a aba **Releases** $\rightarrow$ **Draft a new release** e selecione a tag `v0.2.0` recém-enviada para gerar as notas de lançamento e os pacotes `.tar.gz` e `.zip` correspondentes.
+
+---
+
+## 4.1 Histórico de Releases (Changelog)
+
+### v0.2.0 (2026-11-09) — Micro-Pipelines de Pré-Processamento Zero-Malloc e Observadores Não-Paramétricos
+- **Biblioteca de Pré-Processamento Embarcada (`libht_prep`):**
+  - `ht_scaler_t`: Normalização online Z-score (Welford incremental) e Min-Max em $O(1)$ de RAM e tempo.
+  - `ht_filter_hampel_t`: Filtro mediano deslizante com Desvio Absoluto da Mediana (MAD, $3\sigma$) com buffer circular estático para rejeição determinística de espículas (*outliers*) de sensores industriais.
+  - `ht_encoder_freq_t`: Codificador de frequência incremental para variáveis categóricas de alta cardinalidade baseado no algoritmo Space-Saving de Metwally.
+  - `ht_quantizer_bh_t`: Quantizador/discretizador online baseado no histograma dinâmico de Ben-Haim & Tom-Tov com estimativa contínua de CDF.
+  - `ht_prep_pipeline_t`: Pipeline unificado integrável diretamente à árvore (`ht_tree_set_prep_pipeline`), aplicando transformações de forma transparente em treino e inferência.
+- **Normalização SGD Híbrida nas Folhas de Regressão (Item 8):**
+  - Implementação de padronização online nos regressores lineares locais com fator de credibilidade $\alpha = \frac{N_{\text{slots}}}{N_{\text{slots}} + 10.0}$, eliminando explosões de gradiente em fluxos multiescala ($MAE \sim 10^{14} \rightarrow 1.12$, 200x mais rápido que River StandardScaler) com zero heap em runtime.
+- **Observador Numérico de Histograma Dinâmico (Item 16):**
+  - Adição de `HT_OBS_HISTOGRAM` (`ht_hist_obs_t`) para dados multimodais e não-Gaussianos, cabendo perfeitamente dentro da união `ht_feature_obs_t` sem alterar o tamanho de `ht_leaf_stats_t`.
+- **Suíte de Testes:** 113 testes unitários e E2E 100% aprovados em precisão simples (`float`) e dupla (`double`).
+
+### v0.1.0 (2026-11-08) — Release Inicial (VFDT, HAT, VFDT-R, HAT-R, ADWIN2)
+- Implementação inicial completa das 4 variantes de árvores de decisão em C11 puro dentro do teto estrito de $1\text{ MB}$ de RAM com alocadores *Slab/Pool* estáticos livres de ponteiros (`uint16_t`).
+- Detector de drift `ADWIN2` com histograma exponencial fixo e substituição de subárvores.
+- Paridade experimental com `online-ml/river` e benchmark de 8 datasets.
 
 ---
 
@@ -140,11 +162,11 @@ Embora todas as fases planejadas (Fases 0 a 4, incluindo Classificação, Adapta
 
 ### 5.3 Robustez e Pré-Condicionamento em Regressão Contínua (Lições do Bikes)
 
-8. **Normalização Online Integrada nas Folhas (Streaming StandardScaler Zero-Malloc):**
+8. **Normalização Online Integrada nas Folhas (Streaming StandardScaler Zero-Malloc) — Concluído (v0.2.0):**
    - No benchmark do dataset *Bikes*, observou-se que atributos com ordens de grandeza muito distintas (ex: temperatura em $[0, 1]$, hora em $[0, 23]$ e umidade em $[0, 100]$) causaram instabilidade e oscilações no gradiente do regressor linear SGD das folhas.
-   - O projeto prevê um padronizador online leve baseado no algoritmo de Welford integrado nas folhas:
+   - **Solução Implementada (v0.2.0):** Padronizador híbrido com fator de credibilidade $\alpha = \frac{N_{\text{slots}}}{N_{\text{slots}} + 10.0}$ combinando os slots de variância com as estatísticas globais da folha via Welford:
      $$z_{j} = \frac{x_{j} - \bar{x}_{j}}{\sqrt{\sigma_{j}^2 + \varepsilon_s}}$$
-     onde a média $\bar{x}_j$ e a variância $\sigma_j^2$ são atualizadas incrementalmente com $O(1)$ de RAM e tempo, fornecendo ao regressor SGD um espaço de gradiente esférico e bem condicionado.
+     onde a média $\bar{x}_j$ e a variância $\sigma_j^2$ são atualizadas incrementalmente com $O(1)$ de RAM e tempo, fornecendo ao regressor SGD um espaço de gradiente esférico e bem condicionado com **0.0 KB de heap em runtime**. Ativado via flag `leaf_sgd_normalize` em `ht_config_params_t`.
 
 9. **Otimizadores com Taxa Adaptativa e Regularização $\ell_2$ (Ridge Online):**
    - Substituição do SGD com taxa de aprendizado estática por otimizadores que incorporam decaimento temporal ou sensibilidade individual por atributo:
@@ -185,8 +207,10 @@ Embora todas as fases planejadas (Fases 0 a 4, incluindo Classificação, Adapta
       $$w_t = \lambda w_{t-1} + 1, \quad \mu_t = \mu_{t-1} + \frac{x_t - \mu_{t-1}}{w_t}, \quad M_{2,t} = \lambda M_{2,t-1} + (x_t - \mu_{t-1})(x_t - \mu_t)$$
       com fator de esquecimento $\lambda \in [0{,}999, 0{,}99999]$, garantindo que acumuladores numéricos operem assintoticamente dentro de faixas seguras de representação IEEE-754.
 
-16. **Discretizadores Não-Paramétricos Estáticos (T-Digest / Histograma Ben-Haim & Tom-Tov):**
-    - Para variáveis com distribuições altamente multimodais ou caudas pesadas que violam a suposição de Gaussianidade unimodal de Welford, propõe-se observadores de histograma dinâmico em tamanho estático pré-dimensionado (ex: 32 a 64 centróides em buffer contíguo), permitindo estimar quantis exatos para splits com baixo footprint de memória.
+16. **Discretizadores Não-Paramétricos Estáticos (Histograma Ben-Haim & Tom-Tov) — Concluído (v0.2.0):**
+    - Para variáveis com distribuições altamente multimodais ou caudas pesadas que violam a suposição de Gaussianidade unimodal de Welford, implementou-se o observador não-paramétrico de Ben-Haim & Tom-Tov (`HT_OBS_HISTOGRAM`, struct `ht_hist_obs_t`).
+    - Mantém até 8 centróides dinâmicos por classe que se fundem deterministicamente quando a capacidade é excedida, calculando probabilidades condicionais via interpolação trapezoidal e gerando candidatos a split no ponto médio dos centróides adjacentes.
+    - Ocupa exatamente os mesmos $80\text{ B}$ (em `float32`) da Gaussiana via `union ht_feature_obs_t`, preservando estritamente a invariância de `sizeof(ht_leaf_stats_t)`. Adicionalmente, disponibilizou-se `ht_quantizer_bh_t` em `libht_prep` para discretização/quantização em streaming.
 
 17. **Bindings em Python (CFFI / ctypes / Cython):**
     - Disponibilização de um wrapper Python de alto desempenho expondo a API clássica do Scikit-Learn e River (`fit_one`, `predict_one`, `predict_proba_one`), permitindo que cientistas de dados usem o núcleo ultrarrápido em C11 diretamente em pipelines de experimentação ($200\times$ a $1.000\times$ mais rápido que implementações em Python puro).
@@ -194,8 +218,10 @@ Embora todas as fases planejadas (Fases 0 a 4, incluindo Classificação, Adapta
 18. **Ensembles Online Embarcados (Streaming Random Forests / Online Bagging):**
     - Implementação de algoritmos de ensemble em streaming (*Online Bagging* de Oza & Russell com distribuição de Poisson, ou *Leveraging Bagging*), dividindo o pool estático de nós e detectores entre $M$ árvores leves (ex: 5 a 10 árvores de 32 nós cada) operando colaborativamente dentro do orçamento máximo de $1\text{ MB}$ de RAM.
 
-19. **Micro-Pipelines Embarcados de Pré-Processamento Zero-Malloc (`libht_prep`):**
-    - Criação de uma biblioteca companheira em C11 estático contendo componentes modulares de pré-processamento online determinístico:
-      - `ht_scaler_t`: Normalização online Z-score e Min-Max.
-      - `ht_filter_hampel_t`: Filtro mediano de Hampel em janelas estáticas para eliminação de espículas (*outliers*) em tempo real de sensores industriais.
-      - `ht_encoder_freq_t`: Codificador de frequência incremental para variáveis categóricas de alta cardinalidade.
+19. **Micro-Pipelines Embarcados de Pré-Processamento Zero-Malloc (`libht_prep`) — Concluído (v0.2.0):**
+    - Criação de uma biblioteca companheira modular em C11 estático (`code/include/ht_prep.h` e `code/src/ht_prep.c`) com **zero alocação dinâmica (`malloc`/`free`)** em runtime:
+      - `ht_scaler_t`: Normalização online Z-score ($z = \frac{x - \mu}{\sigma}$) e Min-Max ($[0, 1]$) em $O(1)$ de RAM e tempo via algoritmo de Welford com proteção contra variância nula.
+      - `ht_filter_hampel_t`: Filtro mediano deslizante com Desvio Absoluto da Mediana (MAD, $3\sigma$) com buffer circular estático para eliminação de espículas (*outliers*) e ruído elétrico de sensores industriais em tempo real.
+      - `ht_encoder_freq_t`: Codificador de frequência incremental para variáveis categóricas de alta cardinalidade via algoritmo determinístico Space-Saving de Metwally.
+      - `ht_quantizer_bh_t`: Discretizador/quantizador contínuo online baseado em histogramas dinâmicos de Ben-Haim & Tom-Tov com estimativa trapezoidal de CDF e $k$ bins uniformes.
+      - `ht_prep_pipeline_t`: Estrutura de micro-pipeline anexo encadeável à árvore via `ht_tree_set_prep_pipeline`, aplicando transformações antes do treino (`ht_tree_learn_one`) e da inferência (`ht_tree_predict`) sem alocar memória na heap.
