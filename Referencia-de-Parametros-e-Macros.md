@@ -33,6 +33,8 @@ Todos os campos abaixo pertencem à struct [`ht_config_params_t`](https://github
 | `l2_regularization` ($\lambda$) | `ht_float_t` | `1e-4` | `1e-4` | *(Regressão `MODEL` / `ADAPTIVE`)* Penalidade de regularização L2 e fator de decaimento da taxa de aprendizado ($\eta_t = \eta_0 / (1 + \lambda n)$). |
 | `model_selector_decay` ($\alpha$) | `ht_float_t` | `0.95` | `0.95` | *(Regressão `ADAPTIVE`)* Fator de esquecimento exponencial do erro quadrático médio ponderado (*Faded MSE*: $\text{fmse}_t = \alpha \cdot \text{fmse}_{t-1} + e_t^2$). |
 | `min_samples_split` | `ht_float_t` | `5.0` | `5.0` | *(Regressão)* Peso mínimo de amostras exigido em cada ramo filho (esquerdo e direito) para validar um candidato de split de regressão. |
+| `numeric_obs_type` | `ht_numeric_obs_type_t` | `HT_OBS_GAUSSIAN` | `HT_OBS_GAUSSIAN` | Tipo de observador numérico contínuo: `HT_OBS_GAUSSIAN` (Welford paramétrico) ou `HT_OBS_HISTOGRAM` (não-paramétrico de Ben-Haim & Tom-Tov para distribuições multimodais). |
+| `leaf_sgd_normalize` | `bool` | `false` | `false` | *(Regressão `MODEL` / `ADAPTIVE`)* Ativa a normalização online Z-score com credibilidade híbrida nas folhas lineares SGD, estabilizando gradientes em fluxos com variáveis multiescala com zero heap. |
 
 ---
 
