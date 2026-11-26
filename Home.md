@@ -1,6 +1,6 @@
 # Wiki — kansho (Embedded Hoeffding Tree in C11)
 
-Bem-vindo à Wiki oficial do **kansho** (簡樹, *árvore simples*), uma implementação ultraleve de **Hoeffding Trees (`VFDT`, `HAT`, `VFDT-R` / `FIMT-DD` e `HAT-R`)** e detectores de mudança de conceito (**`ADWIN2`**) em **C11 puro**, projetada para aprendizado incremental (*online/streaming*) e inferência em tempo real em microcontroladores e sistemas embarcados com forte restrição de memória (**$\le 1\text{ MB}$ de RAM**, escalável para **$\approx 11\text{ KB}$**, com **zero `malloc`/`free`**).
+Bem-vindo à Wiki oficial do **kansho** (簡樹, *árvore simples*), uma implementação ultraleve de **Hoeffding Trees (`VFDT`, `HAT`, `VFDT-R` / `FIMT-DD` e `HAT-R`)**, detectores de mudança de conceito (**`ADWIN2`**) e **Aprendizado Federado Embarcado (`Fed-Forest` & `Fed-VFDT`)** em **C11 puro**, projetada para aprendizado incremental (*online/streaming*) e inferência em tempo real em microcontroladores e sistemas embarcados com forte restrição de memória (**$\le 1\text{ MB}$ de RAM**, escalável para **$< 10\text{ KB}$**, com **zero `malloc`/`free`**).
 
 ---
 
@@ -8,11 +8,13 @@ Bem-vindo à Wiki oficial do **kansho** (簡樹, *árvore simples*), uma impleme
 
 ### 1. Guias Práticos e Referência de Uso
 - **[Exemplos e Receitas da API](Exemplos-e-Receitas-API)**
-  Exemplos completos comentados em C11 para Classificação (`VFDT`), Adaptação a *Concept Drift* (`HAT` + `ADWIN2`), Regressão Contínua (`VFDT-R` / `HAT-R`), Atributos Mistos (Numéricos + Categóricos) com valores ausentes (`NaN`) e Serialização Binária para Flash/EEPROM (`ht_tree_save` / `ht_tree_load`).
+  Exemplos completos comentados em C11 para Classificação (`VFDT`), Adaptação a *Concept Drift* (`HAT` + `ADWIN2`), Regressão Contínua (`VFDT-R` / `HAT-R`), Atributos Mistos (Numéricos + Categóricos) com valores ausentes (`NaN`), Serialização Binária para Flash/EEPROM (`ht_tree_save` / `ht_tree_load`) e Aprendizado Federado.
+- **[Aprendizado Federado (`Fed-Forest` & `Fed-VFDT`)](Aprendizado-Federado)**
+  Guia completo da **`v0.5.0`**: Modo 1 (`Fed-Forest` com compactação BFS e votação ponderada), Modo 2 (`Fed-VFDT` Coordenado via consenso `QUORUM`/`MAJORITY`/`MERIT` e `Stats-Merge` exato em Non-IID extremo), protocolo binário `HFED` com CRC32, recuperação de *stragglers* e resultados multi-cliente.
 - **[Referência de Parâmetros e Macros](Referencia-de-Parametros-e-Macros)**
-  Tabelas detalhadas de todos os hiperparâmetros em runtime (`ht_config_params_t` e `ht_adwin_config_t`), macros de compilação (`ht_config.h`), fórmulas de dimensionamento em bytes e perfis de compilação prontos por categoria de microcontrolador.
+  Tabelas detalhadas de todos os hiperparâmetros em runtime (`ht_config_params_t` e `ht_adwin_config_t`), macros de compilação (`core/ht_config.h`), fórmulas de dimensionamento em bytes e perfis de compilação prontos por categoria de microcontrolador.
 - **[Orçamento de Memória e Cross-Compilation](Orcamento-de-Memoria-e-Cross-Compilation)**
-  Estimativas de consumo em Flash/ROM (`.text` / `.rodata`), tamanho do modelo serializado (`.bin`) por quantidade de nós, consumo de RAM volátil e flags recomendadas de compilação para Linux Embarcado e ARM Cortex-M / ESP32 (`arm-none-eabi-gcc`).
+  Consumo medido em Flash/ROM (`.text` em `arm-none-eabi-gcc` e `xtensa-esp32-elf-gcc`), tamanho do modelo serializado (`.bin`) por quantidade de nós, consumo de RAM volátil e flags recomendadas de compilação para Linux Embarcado e ARM Cortex-M / ESP32.
 
 ### 2. Internals, Arquitetura e Engenharia
 - **[Arquitetura e Fluxogramas](Arquitetura-e-Fluxogramas)**
@@ -34,23 +36,31 @@ Além das páginas desta Wiki, o repositório principal mantém notas matemátic
 - [`docs/03_concept_drift_hat.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/03_concept_drift_hat.md) — *Hoeffding Adaptive Tree* (`HAT`), histograma exponencial `ADWIN2` e testes estatísticos de substituição de subárvores.
 - [`docs/04_river_mapping.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/04_river_mapping.md) — Mapeamento de paridade algorítmica com o `online-ml/river`.
 - [`docs/05_sklearn_architecture.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/05_sklearn_architecture.md) — Mapeamento de estruturas contíguas sem ponteiros inspirado em `sklearn/tree`.
-- [`docs/06_implementation_plan.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/06_implementation_plan.md) — Plano de implementação completo concluído (Fases 0 a 4).
+- [`docs/06_implementation_plan.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/06_implementation_plan.md) — Plano de implementação persistente multi-chat (Fases 0 a 11; roadmap `v0.6.0+`).
 - [`docs/07_regression_trees_fimtdd.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/07_regression_trees_fimtdd.md) — Árvores de regressão incremental (`FIMT-DD` / `VFDT-R` e `HAT-R`), variância paralela de Chan e folhas lineares com SGD.
 - [`docs/08_data_preprocessing_and_nonparametric.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/08_data_preprocessing_and_nonparametric.md) — Micro-pipelines embarcados zero-malloc (`libht_prep`), Hampel MAD, Ben-Haim & Tom-Tov e normalização SGD híbrida.
+- [`docs/09_extreme_ram_optimization.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/09_extreme_ram_optimization.md) — Especificação de otimização extrema de SRAM (`ht_node_t` de 20 B, free-lists intrusivas e *Dynamic Feature Stride Slab*).
+- [`docs/10_fixed_point_arithmetic.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/10_fixed_point_arithmetic.md) — Especificação futura para aritmética de ponto fixo (`Q16.16` via `-DHT_USE_FIXED_POINT`, `v0.6.0+`).
+- [`docs/11_embedded_micro_ensembles.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/11_embedded_micro_ensembles.md) — Especificação futura de Micro-Ensembles (`< 100 KB` SRAM, `v0.7.0+`) e fundação compartilhada `ensemble/`.
+- [`docs/12_welford_adaptive_sgd.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/12_welford_adaptive_sgd.md) — Análise de estabilidade numérica e aprimoramento do SGD adaptativo em folhas de regressão.
+- [`docs/13_federated_learning.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/13_federated_learning.md) — Arquitetura do Aprendizado Federado Embarcado (`Fed-Forest`, `Fed-VFDT`, `HFED`, paridade com `paularaissa/project-vfdt`, resultados em 8 datasets e gates da `v0.5.0`).
 
 ### Suítes e Relatórios de Benchmark
-- **Suíte Principal de Desempenho ([`main_benchmark/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/README.md)):**
+- **Suíte Principal e Federada ([`main_benchmark/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/README.md)):**
   - [`main_benchmark/main_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/main_benchmark_report.md) — Avaliação comparativa completa nos 8 datasets reais e sintéticos (Peak RSS, acurácia holdout/prequential, speedup e Tiers de memória).
   - [`main_benchmark/hyperparam_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/hyperparam_report.md) — Estudo de sensibilidade e curvas de Pareto de hiperparâmetros.
-- **Suíte Especializada de Paridade e Algoritmos ([`benchmarks/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/README.md)):**
+  - [`main_benchmark/federated_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/federated_benchmark_report.md) — Avaliação multi-cliente federada (`Fed-Forest` & `Fed-VFDT`) nos 8 datasets em regime Non-IID (`Dirichlet α=0.3`) e IID ($K=10$, $\le 77{,}01\text{ KB}$ SRAM/cliente).
+- **Suíte Especializada de Paridade e Transporte ([`benchmarks/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/README.md)):**
   - [`benchmarks/benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/benchmark_report.md) — Paridade de Classificação Estacionária (`VFDT` C11 vs River vs Scikit-Learn).
   - [`benchmarks/memory_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/memory_benchmark_report.md) — Escalonamento sob extrema restrição de RAM (Tier 256, Tier 8 e Tier 4 com *Promise Deactivation*).
   - [`benchmarks/drift_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/drift_benchmark_report.md) — Adaptação a *Concept Drift* (`HAT` C11 vs River `HAT` com ADWIN2).
   - [`benchmarks/regression_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/regression_benchmark_report.md) — Regressão Contínua e Drift (`VFDT-R` / `HAT-R` vs River `HTR` / `HATR` vs Scikit-Learn).
   - [`benchmarks/prep_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/prep_benchmark_report.md) — Micro-pipelines de pré-processamento (`libht_prep`), normalização Z-score SGD e observador de histograma vs River.
   - [`benchmarks/triple_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/triple_benchmark_report.md) — Benchmark Triplo no dataset MNIST e limites teóricos em dados não-tabulares.
-- **Emulação Hardware-in-the-Loop em ESP32 ([`emulation/esp32/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/esp32/esp32_emulation_report.md)):**
+  - [`benchmarks/fed_net/run_fed_net_tests.py`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/fed_net/run_fed_net_tests.py) — Validação real multi-processo sobre sockets TCP POSIX (`make bench-fed-net`, 5/5 cenários com fragmentação e recuperação de *stragglers*).
+- **Emulação Hardware-in-the-Loop em ESP32 e ARM Cortex-M3:**
   - [`emulation/esp32/esp32_emulation_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/esp32/esp32_emulation_report.md) — Validação em firmware ESP-IDF FreeRTOS sob emulação QEMU Xtensa @ 240 MHz com cronometria de ciclos de clock e comprovação de 0 B de Heap dinâmico.
+  - [`emulation/cortex-m3/cortex_m3_emulation_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/cortex-m3/cortex_m3_emulation_report.md) — Validação bare-metal em TI Stellaris LM3S6965 (ARM Cortex-M3 @ 50 MHz, Tier 4 $\le 64\text{ KB}$ SRAM) sob QEMU com SysTick e 0 B de Heap dinâmico.
 
 ---
 
