@@ -34,20 +34,23 @@ Além das páginas desta Wiki, o repositório principal mantém notas matemátic
 - [`docs/03_concept_drift_hat.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/03_concept_drift_hat.md) — *Hoeffding Adaptive Tree* (`HAT`), histograma exponencial `ADWIN2` e testes estatísticos de substituição de subárvores.
 - [`docs/04_river_mapping.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/04_river_mapping.md) — Mapeamento de paridade algorítmica com o `online-ml/river`.
 - [`docs/05_sklearn_architecture.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/05_sklearn_architecture.md) — Mapeamento de estruturas contíguas sem ponteiros inspirado em `sklearn/tree`.
-- [`docs/06_implementation_plan.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/06_implementation_plan.md) — Plano de implementação mestre persistente (Fases 0 a 7 concluídas).
+- [`docs/06_implementation_plan.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/06_implementation_plan.md) — Plano de implementação completo concluído (Fases 0 a 4).
 - [`docs/07_regression_trees_fimtdd.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/07_regression_trees_fimtdd.md) — Árvores de regressão incremental (`FIMT-DD` / `VFDT-R` e `HAT-R`), variância paralela de Chan e folhas lineares com SGD.
 - [`docs/08_data_preprocessing_and_nonparametric.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/08_data_preprocessing_and_nonparametric.md) — Micro-pipelines embarcados zero-malloc (`libht_prep`), Hampel MAD, Ben-Haim & Tom-Tov e normalização SGD híbrida.
-- [`docs/09_extreme_ram_optimization.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/docs/09_extreme_ram_optimization.md) — Estudo técnico e hipóteses de engenharia para otimização extrema de memória SRAM (Fase 7).
 
-### Relatórios de Benchmark, Avaliação e Emulação
-- [`main_benchmark/main_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/main_benchmark_report.md) — Main Benchmark Suite em 8 datasets emblemáticos (C11 Multi-Tier vs River vs Scikit-Learn).
-- [`benchmarks/benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/benchmark_report.md) — Paridade de Classificação Estacionária (`VFDT` C11 vs River vs Scikit-Learn).
-- [`benchmarks/triple_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/triple_benchmark_report.md) — Benchmark Triplo no dataset MNIST com *profiling* de RAM e Heap.
-- [`benchmarks/drift_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/drift_benchmark_report.md) — Adaptação a *Concept Drift* (`HAT` C11 vs River `HAT`).
-- [`benchmarks/regression_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/regression_benchmark_report.md) — Regressão Contínua e Drift (`VFDT-R` / `HAT-R` vs River `HTR` / `HATR` vs Scikit-Learn).
-- [`benchmarks/prep_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/prep_benchmark_report.md) — Micro-pipelines de pré-processamento (`libht_prep`), normalização Z-score SGD e observador de histograma vs River.
-- [`benchmarks/memory_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/memory_benchmark_report.md) — Escalonamento de RAM da árvore C11 dimensionada via macros (256 a 4 folhas).
-- [`emulation/cortex-m3/cortex_m3_emulation_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/cortex-m3/cortex_m3_emulation_report.md) — Emulação Hardware-in-the-Loop em ARM Cortex-M3 (50 MHz) via QEMU.
+### Suítes e Relatórios de Benchmark
+- **Suíte Principal de Desempenho ([`main_benchmark/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/README.md)):**
+  - [`main_benchmark/main_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/main_benchmark_report.md) — Avaliação comparativa completa nos 8 datasets reais e sintéticos (Peak RSS, acurácia holdout/prequential, speedup e Tiers de memória).
+  - [`main_benchmark/hyperparam_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/main_benchmark/hyperparam_report.md) — Estudo de sensibilidade e curvas de Pareto de hiperparâmetros.
+- **Suíte Especializada de Paridade e Algoritmos ([`benchmarks/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/README.md)):**
+  - [`benchmarks/benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/benchmark_report.md) — Paridade de Classificação Estacionária (`VFDT` C11 vs River vs Scikit-Learn).
+  - [`benchmarks/memory_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/memory_benchmark_report.md) — Escalonamento sob extrema restrição de RAM (Tier 256, Tier 8 e Tier 4 com *Promise Deactivation*).
+  - [`benchmarks/drift_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/drift_benchmark_report.md) — Adaptação a *Concept Drift* (`HAT` C11 vs River `HAT` com ADWIN2).
+  - [`benchmarks/regression_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/regression_benchmark_report.md) — Regressão Contínua e Drift (`VFDT-R` / `HAT-R` vs River `HTR` / `HATR` vs Scikit-Learn).
+  - [`benchmarks/prep_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/prep_benchmark_report.md) — Micro-pipelines de pré-processamento (`libht_prep`), normalização Z-score SGD e observador de histograma vs River.
+  - [`benchmarks/triple_benchmark_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/benchmarks/triple_benchmark_report.md) — Benchmark Triplo no dataset MNIST e limites teóricos em dados não-tabulares.
+- **Emulação Hardware-in-the-Loop em ESP32 ([`emulation/esp32/`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/esp32/esp32_emulation_report.md)):**
+  - [`emulation/esp32/esp32_emulation_report.md`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/emulation/esp32/esp32_emulation_report.md) — Validação em firmware ESP-IDF FreeRTOS sob emulação QEMU Xtensa @ 240 MHz com cronometria de ciclos de clock e comprovação de 0 B de Heap dinâmico.
 
 ---
 

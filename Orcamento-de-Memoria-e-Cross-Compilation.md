@@ -28,27 +28,26 @@ Ao compilar a biblioteca no PC para gerar os arquivos binários que serão grava
 Caso o fluxo de trabalho seja treinar ou pré-treinar o modelo no PC e transferir apenas o arquivo do modelo para o dispositivo rodar inferência em campo (`ht_tree_save` / `ht_tree_load`):
 
 - **Estrutura Binária:**
-  - **Cabeçalho Fixo (`ht_serial_header_t`):** Fixos **$172\text{ bytes}$** em `float32` (**$224\text{ bytes}$** em `double64`), contendo número mágico `"VFDT"`, versão, metadados de configuração e contadores.
-  - **Custo por Nó Gravado (`node_idx` + `ht_node_t`):** Apenas **$22\text{ bytes}$ por nó** em `float32` ($2\text{ B}$ do índice `uint16_t` + $20\text{ B}$ do nó estrutural assimétrico) ou **$42\text{ bytes}$ por nó** em `double64` ($2\text{ B}$ + $40\text{ B}$).
+  - **Cabeçalho Fixo (`ht_serial_header_t`):** Fixos **$170\text{ bytes}$** (contém número mágico `"VFDT"`, versão, metadados de configuração e contadores).
+  - **Custo por Nó da Árvore (`ht_node_t`):** Apenas **$28\text{ bytes}$ por nó** em `float32` ($48\text{ bytes}$ em `float64`).
   - **Modo Somente-Inferência (`include_training_stats = false`):** Descarta os observadores pesados de atributos (`ht_leaf_stats_t`). O arquivo binário contém estritamente o cabeçalho e os nós estruturais em uso!
 
 ### Tabela de Tamanho do Arquivo `.bin` do Modelo para Inferência
 
-$$\text{Tamanho (float32)} = 172\text{ B (Header)} + N \times 22\text{ B}$$
-$$\text{Tamanho (double64)} = 224\text{ B (Header)} + N \times 42\text{ B}$$
+$$\text{Tamanho do Arquivo (Bytes)} = 170\text{ B (Header)} + N \times 28\text{ B (onde } N \text{ é o número de nós da árvore)}$$
 
-| Quantidade de Nós na Árvore ($N$) | Tipo de Complexidade do Modelo | Peso do Arquivo Transferido (`float32` — Padrão) | Peso do Arquivo Transferido (`double64` — `-DHT_USE_DOUBLE`) |
-| :---: | :--- | :---: | :---: |
-| **$1\text{ nó}$** | Raiz inicial (sem splits) | **$194\text{ bytes}$** ($< 0,2\text{ KB}$) | **$266\text{ bytes}$** ($< 0,3\text{ KB}$) |
-| **$10\text{ nós}$** | Modelo compacto (poucas regras) | **$392\text{ bytes}$** ($< 0,4\text{ KB}$) | **$644\text{ bytes}$** ($< 0,7\text{ KB}$) |
-| **$25\text{ nós}$** | Modelo pequeno | **$722\text{ bytes}$** ($< 0,8\text{ KB}$) | **$1.274\text{ bytes}$** ($\approx 1,2\text{ KB}$) |
-| **$50\text{ nós}$** | Modelo intermediário típico | **$1.272\text{ bytes}$** ($\approx 1,2\text{ KB}$) | **$2.324\text{ bytes}$** ($\approx 2,3\text{ KB}$) |
-| **$100\text{ nós}$** | Modelo detalhado de alta acurácia | **$2.372\text{ bytes}$** ($\approx 2,3\text{ KB}$) | **$4.424\text{ bytes}$** ($\approx 4,3\text{ KB}$) |
-| **$250\text{ nós}$** | Modelo complexo | **$5.672\text{ bytes}$** ($\approx 5,5\text{ KB}$) | **$10.724\text{ bytes}$** ($\approx 10,5\text{ KB}$) |
-| **$500\text{ nós}$** | Árvore de grande porte | **$11.172\text{ bytes}$** ($\approx 10,9\text{ KB}$) | **$21.224\text{ bytes}$** ($\approx 20,7\text{ KB}$) |
+| Quantidade de Nós na Árvore ($N$) | Tipo de Complexidade do Modelo | Peso do Arquivo Transferido (`.bin`) |
+| :---: | :--- | :---: |
+| **$1\text{ nó}$** | Raiz inicial (sem splits) | **$198\text{ bytes}$** ($< 0,2\text{ KB}$) |
+| **$10\text{ nós}$** | Modelo compacto (poucas regras) | **$450\text{ bytes}$** ($< 0,5\text{ KB}$) |
+| **$25\text{ nós}$** | Modelo pequeno | **$870\text{ bytes}$** ($< 0,9\text{ KB}$) |
+| **$50\text{ nós}$** | Modelo intermediário típico | **$1.570\text{ bytes}$** ($\approx 1,5\text{ KB}$) |
+| **$100\text{ nós}$** | Modelo detalhado de alta acurácia | **$2.970\text{ bytes}$** ($\approx 2,9\text{ KB}$) |
+| **$250\text{ nós}$** | Modelo complexo | **$7.170\text{ bytes}$** ($\approx 7,0\text{ KB}$) |
+| **$500\text{ nós}$** | Árvore de grande porte | **$14.170\text{ bytes}$** ($\approx 13,8\text{ KB}$) |
 
 > [!TIP]
-> Mesmo uma árvore bem profunda com **$100\text{ nós}$** pesa **menos de 2,4 KB de arquivo em float32**, podendo ser enviada facilmente por conexões ultralentas (BLE, LoRaWAN, Zigbee, UART serial de 9600 bps) ou gravada em memórias EEPROM/Flash minúsculas sem nenhum desperdício de armazenamento.
+> Mesmo uma árvore bem profunda com **$100\text{ nós}$** pesa **menos de 3 KB de arquivo**, podendo ser enviada facilmente por conexões ultralentas (BLE, LoRaWAN, Zigbee, UART serial de 9600 bps) ou gravada em memórias EEPROM/Flash minúsculas sem nenhum desperdício de armazenamento.
 >
 > Caso deseje transferir o modelo com suporte a **continuar o aprendizado em campo** (`include_training_stats = true`), somam-se $1.360\text{ bytes}$ por folha ativa salva (para a configuração padrão $F=16, C=4$).
 
@@ -60,12 +59,11 @@ Com os limites padrão ($F = 16$ atributos, $C = 4$ classes, `4096` nós e `256`
 - **Observador por Atributo (`ht_feature_obs_t`):** Exatamente **$80\text{ B}$** em `float32` ($160\text{ B}$ em `float64`) tanto para Classificação quanto para Regressão.
 - **Estado de Aprendizado por Folha Ativa (`ht_leaf_stats_t`):**
   $$16 \times 80\text{ B} + \text{pesos SGD} + \text{metadados NBA/fMSE} = \mathbf{1.360\text{ B por folha ativa}} \text{ (em float32)}$$
-  *(Com Dynamic Feature Stride Slab em runtime via `ht_memory_init_stride`, o stride se ajusta ao número real de features $F$, reduzindo o consumo por folha ativa para $16 + F \times 80\text{ B}$ em classificação).*
-- **Nó Estrutural (`ht_node_t` — União Assimétrica da Fase 7):**
-  $$\text{union folha (contagens/stats) vs ramo (split/filhos)} = \mathbf{20\text{ B por nó}} \text{ (em float32, } C \le 4\text{)} \quad [\mathbf{40\text{ B}} \text{ em double64}]$$
+- **Nó Estrutural (`ht_node_t` — Internos e Folhas Inativas):**
+  $$\text{union alvo } (16\text{ B}) + \text{split } (4\text{ B}) + \text{índices } (3 \times 2\text{ B}) + \text{flags } (2\text{ B}) = \mathbf{28\text{ B por nó}} \text{ (em float32)}$$
 - **Consumo Total de `sizeof(ht_tree_t)`:**
-  - **Em `float` (32-bit):** $\approx \mathbf{484,4\text{ KB}}$ ($496.024\text{ B}$ no padrão; **$468,2\text{ KB}$** sob `-DHT_CLASSIF_ONLY`, dispensando vetores de pilha externos e suportando $256$ folhas ativas e $4.096$ nós).
-  - **Em `double` (64-bit):** $\approx \mathbf{936,6\text{ KB}}$ ($959.112\text{ B}$), validado em tempo de compilação via `_Static_assert(sizeof(ht_tree_t) <= 1024 * 1024)`.
+  - **Em `float` (32-bit):** $\approx \mathbf{537\text{ KB}}$ (metade do orçamento de 1 MB, suportando $256$ folhas ativas e $4.096$ nós).
+  - **Em `double` (64-bit):** $\approx \mathbf{1.000\text{ KB}}$ (validado em tempo de compilação via `_Static_assert(sizeof(ht_tree_t) <= 1024 * 1024)`).
 
 ---
 
@@ -99,7 +97,7 @@ arm-none-eabi-objcopy -O binary firmware.elf firmware.bin
 *O firmware final na Flash do microcontrolador ocupará apenas **~8 KB a 28 KB**.*
 
 ### C) Redimensionando a RAM para Microcontroladores com Pouca Memória (< 128 KB de RAM)
-Se o microcontrolador possuir apenas 32 KB, 64 KB ou 128 KB de memória RAM (como STM32F103, ESP8266 ou RP2040), não é necessário alocar os $484,4\text{ KB}$ da configuração padrão. Basta reduzir as macros de capacidade no momento da compilação:
+Se o microcontrolador possuir apenas 32 KB, 64 KB ou 128 KB de memória RAM (como STM32F103, ESP8266 ou RP2040), não é necessário alocar os $537\text{ KB}$ da configuração padrão. Basta reduzir as macros de capacidade no momento da compilação:
 
 ```bash
 # Configuração ultracompacta: consome menos de 35 KB de RAM no total!

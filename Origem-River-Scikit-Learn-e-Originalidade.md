@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph ORIGINAL["Inovações Originais (kansho em C11)"]
         O1["Zero Alocação Dinâmica em Runtime:<br/>0,0 KB de malloc/free, Pools estáticos O(1)"]
-        O2["Separação Topologia Leve vs Estado Pesado:<br/>ht_node_t (20 B) vs ht_leaf_stats_t (1,3 KB)<br/>com reciclagem imediata no split"]
+        O2["Separação Topologia Leve vs Estado Pesado:<br/>ht_node_t (28 B) vs ht_leaf_stats_t (1,3 KB)<br/>com reciclagem imediata no split"]
         O3["Índices Compactos uint16_t (16-bit):<br/>Serialização direta para Flash sem pointer swizzling"]
         O4["Dimensionamento Estrito por Macros:<br/>Escalonamento de 11 KB a 1 MB de RAM"]
         O5["Precisão Configurável ht_float_t:<br/>float 32-bit (MCU FPU) vs double 64-bit"]
@@ -127,16 +127,16 @@ As inovações originais do **kansho** resolvem esse abismo de arquitetura:
 ### 4.2 Desacoplamento Físico: Topologia Leve (`ht_node_t`) vs Estado Pesado (`ht_leaf_stats_t`) com Reciclagem Imediata
 No River, uma folha mantém seus observadores permanentemente associados. No Scikit-Learn, cada nó da struct `Node` (96 bytes) carrega buffers fixos para a vida toda.
 - **Nossa Inovação:** Separamos o nó em duas entidades físicas completamente distintas:
-  1. `ht_node_t` (**Topologia - Leve**): Ocupa apenas **$20\text{ Bytes}$** (em `float32` / **$40\text{ Bytes}$** em `double64`). Estruturado como união assimétrica onde ramos internos e folhas sobrepõem os mesmos bytes. Permanece em memória após o split.
-  2. `ht_leaf_stats_t` (**Estado de Aprendizado - Pesado**): Ocupa **$\approx 1.360\text{ Bytes}$** (em `float32` padrão, ajustável via stride dinâmico). Contém os observadores de Welford, matrizes categóricas e estatísticas do Naive Bayes / fMSE.
-- **Reciclagem Imediata no Split:** O estado pesado é **alugado temporariamente** do slab de aprendizado apenas enquanto a folha está ativa. No exato instante em que a folha sofre split e se transforma em nó interno de decisão, seu bloco de estatísticas é **imediatamente devolvido à free-list**. Isso permite que o modelo crie milhares de nós internos de árvore mantendo apenas um pequeno pool de folhas ativas simultâneas!
-- **Desativação de Folhas (VFDT Memory Management):** Quando o pool de estatísticas se esgota, as folhas menos promissoras têm seu bloco de estatísticas devolvido ao slab, mantendo as contagens no `ht_node_t` para continuar predizendo com zero perda de estrutura.
+  1. `ht_node_t` (**Topologia - Leve**): Ocupa apenas **$28\text{ Bytes}$** (em `float32`). Contém apenas os índices dos filhos, índice do estado, regra de corte binário e contadores de classe/regressão. Permanece em memória após o split.
+  2. `ht_leaf_stats_t` (**Estado de Aprendizado - Pesado**): Ocupa **$\approx 1.360\text{ Bytes}$** (em `float32`). Contém os observadores de Welford, matrizes categóricas e estatísticas do Naive Bayes / fMSE.
+- **Reciclagem Imediata no Split:** O estado pesado é **alugado temporariamente** do `stats_pool` apenas enquanto a folha está ativa. No exato instante em que a folha sofre split e se transforma em nó interno de decisão, seu `ht_leaf_stats_t` é **imediatamente devolvido à free-list do pool**. Isso permite que o modelo crie milhares de nós internos de árvore mantendo apenas um pequeno pool de folhas ativas simultâneas!
+- **Desativação de Folhas (VFDT Memory Management):** Quando o pool de estatísticas se esgota, as folhas menos promissoras têm seu `ht_leaf_stats_t` devolvido ao pool, mantendo as contagens no `ht_node_t` para continuar predizendo com zero perda de estrutura.
 
 ```mermaid
 sequenceDiagram
     participant Tree as ht_tree_t
-    participant NodePool as node_pool (20 B cada)
-    participant StatsPool as stats_storage (~1.3 KB cada)
+    participant NodePool as node_pool (28 B cada)
+    participant StatsPool as stats_pool (~1.3 KB cada)
     
     Note over Tree,StatsPool: Folha 0 Ativa (Aluga 1 nó + 1 stats)
     Tree->>StatsPool: stats_idx = pool_alloc()
@@ -248,7 +248,7 @@ Em regressão em streaming com regressores lineares nas folhas (`HT_LEAF_MODEL` 
 | **Orçamento de RAM Típico** | $> 100\text{ MB}$ (Python VM + heap) | $> 50\text{ MB}$ ($O(N)$ em amostras) | **$\le 1\text{ MB}$ (escalável até $11\text{ KB}$)** | Autoral |
 | **Alocação Dinâmica (`malloc`)** | Contínua (Python GC e objetos) | Dinâmica via `realloc` e NumPy | **ZERO (0,0 KB em runtime)** | Autoral |
 | **Indexação entre Nós** | Referências a objetos no heap | Inteiros 64-bit (`intp_t`, 8 B) | **Inteiros 16-bit (`uint16_t`, 2 B)** | **Sklearn** (conceito) + Autoral (16-bit) |
-| **Separação Topologia vs Estado** | Não (nó carrega observadores) | Não (nó carrega buffers) | **Sim (`ht_node_t` 20 B / `stats_t` 1,3 KB reciclado)** | Autoral |
+| **Separação Topologia vs Estado** | Não (nó carrega observadores) | Não (nó carrega buffers) | **Sim (`ht_node_t` 28 B / `stats_t` 1,3 KB reciclado)** | Autoral |
 | **Critério de Divisão** | Hoeffding Bound ($\epsilon$) + $\tau$ | CART Impurity Decrease ($\Delta I$) | **Hoeffding Bound ($\epsilon$) + $\tau$** | **River** |
 | **Otimização de Gini (FPU)** | Fórmula clássica com divisões | Divisão única fatorando $W^2$ | **Divisão única fatorando $W^2$** | **Scikit-Learn** |
 | **Navegação na Árvore** | Recursiva / laços de objetos | Iterativa `while` em `_apply_dense` | **Iterativa `while` estrita (zero recursão)** | **Scikit-Learn** |
@@ -274,8 +274,8 @@ O diagrama abaixo ilustra graficamente a principal inovação de engenharia que 
 flowchart TD
     subgraph POOLS["Memória Estática Pré-Alocada (SRAM <= 1 MB)"]
         direction LR
-        NP["node_pool (ht_node_t, 20 B cada)\nAté HT_MAX_NODES (ex: 4096)"]
-        SP["stats_storage (ht_leaf_stats_t, ~1.3 KB cada)\nAté HT_MAX_ACTIVE_LEAVES (ex: 256)"]
+        NP["node_pool (ht_node_t, 28 B cada)\nAté HT_MAX_NODES (ex: 4096)"]
+        SP["stats_pool (ht_leaf_stats_t, ~1.3 KB cada)\nAté HT_MAX_ACTIVE_LEAVES (ex: 256)"]
     end
 
     START(["Amostra x, y recebida"]) --> ROUTE["Roteamento iterativo até a folha L\n(while !(node->flags & HT_NODE_IS_LEAF))"]
@@ -292,7 +292,7 @@ flowchart TD
     
     subgraph RECYCLE["Reciclagem Imediata de Memória"]
         SPLIT_EXEC --> FREE_STATS["1. Devolve stats_pool[L->stats_idx] ao pool livre!\n(ht_leaf_stats_t reciclado imediatamente)"]
-        FREE_STATS --> MAKE_BRANCH["2. Folha L vira nó interno (ht_node_t, 20 B):\nleft_child = new_node, right_child = new_node\nL->stats_idx = HT_INVALID_IDX"]
+        FREE_STATS --> MAKE_BRANCH["2. Folha L vira nó interno (ht_node_t, 28 B):\nleft_child = new_node, right_child = new_node\nL->stats_idx = HT_INVALID_IDX"]
         MAKE_BRANCH --> ALLOC_CHILDREN["3. Aloca novo stats_pool para filhas se houver cota\n(Filhas ativas herdam o estado fresco)"]
     end
     

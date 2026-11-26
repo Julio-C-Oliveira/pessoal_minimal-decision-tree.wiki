@@ -48,18 +48,18 @@ $$\epsilon = \sqrt{\frac{R^2 \ln(1/\delta)}{2n}}$$
 
 7. **Gerenciamento de Memória Determinístico e Indexação Livre de Ponteiros (`uint16_t`):**
    - **Índices em vez de Ponteiros:** Inspirado no `sklearn/tree/_tree.pxd`, todas as referências entre nós (`left_child`, `right_child`, `stats_idx`) usam índices inteiros (`uint16_t`, com `HT_INVALID_IDX = 0xFFFF`) em arrays contíguos. Isso economiza RAM em arquiteturas 32/64-bit e torna a estrutura **100% relocável para serialização binária direta**.
-   - **Separação entre Topologia e Estado de Aprendizado com União Assimétrica:**
-     - `ht_node_t` (**Nó da Árvore - Leve**): Ocupa apenas **$20\text{ B}$** em `float32` (**$40\text{ B}$** em `double64`). É estruturado como uma `union` assimétrica entre o estado de folha (`class_counts` ou `reg_stats` + `stats_idx`) e o estado de nó interno de decisão (`split_val`, `feature_idx`, `left_child`, `right_child`), sobrepondo os mesmos bytes físicos.
+   - **Separação entre Topologia e Estado de Aprendizado:**
+     - `ht_node_t` (**Nó da Árvore - Leve**): Guarda apenas índices dos filhos (`left`, `right`), índice do estado (`stats_idx`), condição de split (`feature_idx`, `threshold`/`cat_val`) e contadores de classe (`class_counts`) ou variância do alvo (`reg_stats`).
      - `ht_leaf_stats_t` (**Estado de Aprendizado da Folha - Pesado**): Guarda os observadores de atributos, acumuladores do NBA / fMSE e pesos lineares do SGD.
-   - **Slab / Pool Allocator Estático com Stride Dinâmico:** Dois blocos de memória contígua (`node_pool` e `stats_storage` com *Dynamic Feature Stride Slab* e *free-lists* intrusivas em $O(1)$) dentro do buffer estático de $\le 1\text{ MB}$:
-     - Quando uma folha faz um split, ela vira um nó interno e **devolve imediatamente seu bloco de estatísticas para o slab**.
-     - **Desativação de Folhas (VFDT Memory Management):** Quando o `stats_storage` atinge a capacidade de folhas ativas, as folhas menos promissoras são **desativadas** — liberando seu bloco de estatísticas de volta à free-list, mas mantendo suas contagens no `ht_node_t` para continuar fazendo predições normalmente.
+   - **Slab / Pool Allocator Estático:** Dois pools de blocos de tamanho fixo (`node_pool` e `stats_pool` com *free-list* em $O(1)$) dentro do buffer de RAM de $\le 1\text{ MB}$:
+     - Quando uma folha faz um split, ela vira um nó interno e **devolve imediatamente seu `ht_leaf_stats_t` para o `stats_pool`**.
+     - **Desativação de Folhas (VFDT Memory Management):** Quando o `stats_pool` atinge o limite, as folhas menos promissoras são **desativadas** — liberando seu `ht_leaf_stats_t` de volta ao pool, mas mantendo `class_counts` / `reg_stats` no `ht_node_t` para continuar fazendo predições.
 
 ---
 
 ## 3. Visão Geral da Arquitetura de Memória e Estruturas (`ht_tree_t`)
 
-O design separa estritamente a **topologia permanente** da árvore (`ht_node_t`, $20\text{ B}$ em `float32` / $40\text{ B}$ em `double64`) do **estado pesado de aprendizado** (`ht_leaf_stats_t`, $1.360\text{ B}$ padrão em `float32` ou menos via Dynamic Stride), que só existe enquanto uma folha está ativa. Além disso, o uso de `union` anônimas do C11 unifica Classificação e Regressão Contínua sem adicionar 1 único byte de sobrecarga.
+O design separa estritamente a **topologia permanente** da árvore (`ht_node_t`, $28\text{ B}$ em `float32`) do **estado pesado de aprendizado** (`ht_leaf_stats_t`, $1.360\text{ B}$ em `float32`), que só existe enquanto uma folha está ativa. Além disso, o uso de `union` anônimas do C11 unifica Classificação e Regressão Contínua sem adicionar 1 único byte de sobrecarga.
 
 ```mermaid
 flowchart TB
@@ -71,19 +71,18 @@ flowchart TB
 
         subgraph MEMPOOL["Alocador Deterministico O(1): ht_memory_pool_t"]
             direction LR
-            NODEPOOL["Pool Estrutural: node_pool[4096]\nht_node_t (20 B float32 / 40 B float64)\n- ASYMMETRIC UNION:\n  * Leaf: class_counts[4] UNION reg_stats + stats_idx\n  * Branch: split_val + left_child, right_child, feature_idx\n  * Inactive: next_free (intrusive list link)\n- flags, reserved (HT_NODE_FLAGS_OFFSET)"]
-            STATSPOOL["Slab de Aprendizado: stats_storage[HT_STATS_STORAGE_BYTES]\nDynamic Feature Stride Slab Allocator (ht_stats_get)\n- last_split_attempt_at\n- mc/nb_correct_weight UNION fmse_mean/model\n- observers[F]: union { num[4], cat, reg_num, hist }\n- reg_weights[F], reg_intercept (SGD, omitido em HT_CLASSIF_ONLY)"]
+            NODEPOOL["Pool Estrutural: node_pool[4096]\nht_node_t (28 B float32 / 48 B float64)\n- class_counts[4] UNION reg_stats (n, mean, m2)\n- split_val (threshold UNION cat_val)\n- left_child, right_child, stats_idx (uint16_t)\n- feature_idx, flags"]
+            STATSPOOL["Pool de Aprendizado: stats_pool[256]\nht_leaf_stats_t (1360 B float32 / 2720 B float64)\n- last_split_attempt_at\n- mc/nb_correct_weight UNION fmse_mean/model\n- reg_weights[16], reg_intercept (SGD)\n- observers[16]: union { num[4], cat, reg_num, reg_cat }"]
         end
     end
 
     subgraph ADWINPOOL["Pool Externo Opcional (HAT / HAT-R): ht_adwin_pool_t"]
-        ADWIN["Pool de Detectores: pool[128]\nht_adwin_t (764 B float32 / 1504 B float64; 556 B no perfil compacto)\nHistograma Exponencial (14 ou 10 niveis x 5 buckets)"]
+        ADWIN["Pool de Detectores: pool[128]\nht_adwin_t (764 B float32 / 1504 B float64)\nHistograma Exponencial (14 niveis x 6 buckets)"]
     end
 
     NODEPOOL -- "stats_idx != 0xFFFF\n(Apenas Folhas Ativas)" --> STATSPOOL
     DRIFT_ARR -- "adwin_idx != 0xFFFF" --> ADWIN
     DRIFT_ARR -- "alt_tree_idx != 0xFFFF\n(Subarvore Alternativa)" --> NODEPOOL
-```
 ```
 
 ### Ciclo de Vida de um Nó e seu Bloco de Estatísticas (`stateDiagram-v2`)
@@ -112,21 +111,21 @@ stateDiagram-v2
 
 ## 4. Como Funcionam os Nós de Split e os Nós Folha
 
-Na arquitetura C11 da biblioteca, tanto os **Nós de Split** (nós de decisão internos) quanto os **Nós Folha** (nós terminais) utilizam exatamente a mesma estrutura base leve [`ht_node_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) ($20\text{ B}$ em `float32` / $40\text{ B}$ em `double64`) armazenada no `node_pool`. O que diferencia o papel do nó na árvore são seus bits de `flags` (armazenados em offset alinhado seguro `HT_NODE_FLAGS_OFFSET`) e a presença (ou ausência) do bloco pesado de aprendizado [`ht_leaf_stats_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) apontado por `stats_idx`.
+Na arquitetura C11 da biblioteca, tanto os **Nós de Split** (nós de decisão internos) quanto os **Nós Folha** (nós terminais) utilizam exatamente a mesma estrutura base leve [`ht_node_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) ($28\text{ B}$ em `float32`) armazenada no `node_pool`. O que diferencia o papel do nó na árvore são seus bits de `flags` e a presença (ou ausência) do bloco pesado de aprendizado [`ht_leaf_stats_t`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) ($1.360\text{ B}$ em `float32`) apontado por `stats_idx`.
 
 ```mermaid
 flowchart LR
-    subgraph SPLIT_NODE["1. No de Split (Interno) — Custo: 20 B"]
+    subgraph SPLIT_NODE["1. No de Split (Interno) — Custo: 28 B"]
         direction TB
         SN_HEAD["ht_node_t (node_pool[idx])\nflags: HT_NODE_IN_USE (HT_NODE_IS_LEAF = 0)"]
         SN_RULE["Condicao de Teste:\n- feature_idx = f\n- split_val: threshold (float) OU cat_val (int32)"]
         SN_CH["Roteamento Binario:\n- left_child (Ramo Verdadeiro)\n- right_child (Ramo Falso)"]
-        SN_W["Roteamento NaN/Missing:\nCalculado dinamicamente via ht_most_common_child()\nsomando pesos das folhas descendentes"]
-        SN_ST["stats_idx = 0xFFFF (Sem bloco de estatisticas)"]
+        SN_W["Pesos Acumulados:\nclass_counts[C] UNION reg_stats\n(Usado p/ resolver NaN pelo caminho mais comum)"]
+        SN_ST["stats_idx = 0xFFFF (Sem bloco pesado!)"]
         SN_HEAD --> SN_RULE --> SN_CH --> SN_W --> SN_ST
     end
 
-    subgraph INACTIVE_LEAF["2. No Folha Inativa — Custo: 20 B"]
+    subgraph INACTIVE_LEAF["2. No Folha Inativa — Custo: 28 B"]
         direction TB
         IL_HEAD["ht_node_t (node_pool[idx])\nflags: HT_NODE_IN_USE | HT_NODE_IS_LEAF"]
         IL_CH["Filhos:\nleft_child = 0xFFFF, right_child = 0xFFFF"]
@@ -135,12 +134,12 @@ flowchart LR
         IL_HEAD --> IL_CH --> IL_W --> IL_ST
     end
 
-    subgraph ACTIVE_LEAF["3. No Folha Ativa — Custo: 20 B + Stride Dinamico (Stats)"]
+    subgraph ACTIVE_LEAF["3. No Folha Ativa — Custo: 28 B + 1.360 B"]
         direction TB
         AL_HEAD["ht_node_t (node_pool[idx])\nflags: HT_NODE_IN_USE | HT_NODE_IS_LEAF"]
         AL_W["Acumuladores Base:\nclass_counts[C] UNION reg_stats"]
-        AL_ST["stats_idx = k (Alocado no stats_storage)"]
-        AL_HEAVY["ht_leaf_stats_t (stats_storage via ht_stats_get):\n- Observadores dos F atributos (observers[F])\n- Pesos Lineares SGD (reg_weights[F], reg_intercept)\n- Seletores Adaptativos (NBA mc/nb_correct OU fmse_mean/model)\n- Timestamp de split (last_split_attempt_at)"]
+        AL_ST["stats_idx = k (Aponta para stats_pool[k])"]
+        AL_HEAVY["ht_leaf_stats_t (stats_pool[k] — 1.360 B):\n- Observadores dos F atributos (observers[F])\n- Pesos Lineares SGD (reg_weights[F], reg_intercept)\n- Seletores Adaptativos (NBA mc/nb_correct OU fmse_mean/model)\n- Timestamp de split (last_split_attempt_at)"]
         AL_HEAD --> AL_W --> AL_ST --> AL_HEAVY
     end
 ```
@@ -183,7 +182,7 @@ Um **Nó Folha** é identificado pelo bit `(node->flags & HT_NODE_IS_LEAF) != 0`
 
 | Característica | Folha Ativa (`stats_idx != 0xFFFF`) | Folha Inativa (`stats_idx == 0xFFFF`) |
 | :--- | :--- | :--- |
-| **Consumo de Memória (`float32`)** | **$1.380\text{ B}$** ($20\text{ B}$ no `node_pool` + $1.360\text{ B}$ no `stats_storage` padrão) | **Apenas $20\text{ B}$** (somente `ht_node_t` no `node_pool`) |
+| **Consumo de Memória (`float32`)** | **$1.388\text{ B}$** ($28\text{ B}$ no `node_pool` + $1.360\text{ B}$ no `stats_pool`) | **Apenas $28\text{ B}$** (somente `ht_node_t` no `node_pool`) |
 | **Observadores de Atributos (`observers[F]`)** | **Ativos:** atualiza as distribuições de todos os $F$ atributos a cada amostra. | **Desativados:** não mantém observadores de atributos. |
 | **Tentativa de Split (`grace_period`)** | **Sim:** avalia candidatos de split e o *Hoeffding Bound* a cada `grace_period` amostras. | **Não:** permanece como folha terminal (a menos que seja reativada). |
 | **Aprendizado do Alvo no `learn_one`** | Atualiza `class_counts` / `reg_stats`, observadores, pesos SGD e contadores NBA/fMSE. | Atualiza **apenas** `class_counts[y]` (classificação) ou `reg_stats` (regressão). |
@@ -477,7 +476,7 @@ flowchart LR
         direction TB
         S1["Inspeciona node_pool e stats_pool"] --> S2{"include_training_stats?"}
         S2 -- "true (Modo Checkpoint Completo)" --> S3["Grava Header ('VFDT') +\nNos em uso (idx + ht_node_t) +\nStats de folhas ativas (idx + ht_leaf_stats_t)"]
-        S2 -- "false (Modo Somente-Inferencia)" --> S4["Grava apenas Header ('VFDT', 172 B) +\nNos estruturais em uso (22 B por no = 2 B idx + 20 B no)\nDescarta 100% dos blocos pesados ht_leaf_stats_t!"]
+        S2 -- "false (Modo Somente-Inferencia)" --> S4["Grava apenas Header ('VFDT') +\nNos estruturais em uso (28 B por no)\nDescarta 100% dos blocos pesados ht_leaf_stats_t!"]
     end
 
     subgraph FLASH["Imagem Binaria Contigua"]
@@ -487,7 +486,7 @@ flowchart LR
     subgraph LOAD["Desserializacao: ht_tree_load()"]
         direction TB
         L1["Valida Magic ('VFDT'), Versao,\nTamanho do float (32/64-bit) e Tamanho do Buffer"] --> L2["Restaura ht_node_t[] e (se presente) ht_leaf_stats_t[]\nnas posicoes originais"]
-        L2 --> L3["Reconstroi free-lists intrusivas (free_nodes_head e free_stats_head)\nem passagem linear O(N)"]
+        L2 --> L3["Reconstroi pilhas free_nodes[] e free_stats[]\nem passagem linear O(N)"]
     end
 
     S3 --> IMG
@@ -504,7 +503,7 @@ flowchart LR
 | Módulo | Header Público | Implementação | Responsabilidade Principal |
 | :--- | :--- | :--- | :--- |
 | **Configuração & Tipos** | [`ht_config.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_config.h) | — | Macros de precisão (`ht_float_t`), limites estáticos (`HT_MAX_*`), `ht_value_t` e códigos `ht_status_t`. |
-| **Gerenciador de Memória** | [`ht_memory.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) | [`ht_memory.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_memory.c) | *Slab/Pool Allocator* $O(1)$ (`node_pool` e `stats_storage` com Stride Dinâmico), definições de `ht_node_t` e `ht_leaf_stats_t`. |
+| **Gerenciador de Memória** | [`ht_memory.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_memory.h) | [`ht_memory.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_memory.c) | *Slab/Pool Allocator* $O(1)$ (`node_pool` e `stats_pool`), definições de `ht_node_t` e `ht_leaf_stats_t`. |
 | **Observadores de Atributos** | [`ht_observer.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_observer.h) | [`ht_observer.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_observer.c) | Welford Gaussiano (`ht_gaussian_*`), matriz nominal (`ht_categorical_*`), variância paralela de Chan (`ht_var_*`) e 5 slots de regressão (`ht_reg_*`). |
 | **Critérios de Split & Bound** | [`ht_criterion.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_criterion.h) | [`ht_criterion.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_criterion.c) | *Gini Impurity*, *Information Gain*, *Variance Reduction*, *Hoeffding Bound* e seleção estável dos 2 melhores candidatos (`ht_split_candidate_t`). |
 | **Concept Drift (ADWIN & HAT)** | [`ht_drift.h`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/include/ht_drift.h) | [`ht_drift.c`](https://github.com/Julio-C-Oliveira/pessoal_minimal-decision-tree/blob/main/code/src/ht_drift.c) | Histograma exponencial ADWIN2 (`ht_adwin_t`), pool de detectores, filtro unilateral de erro e testes estatísticos de troca/poda (Hoeffding e Welch Z-test). |
